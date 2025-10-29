@@ -1,8 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>Update version oms</title><meta name="title" content="Update version oms"><meta name="description" content="Time 30 sec"><meta charset="UTF-8">
+<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>Oms</title><meta name="title" content="Oms"><meta name="description" content="Working with voice "><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="./style.css"><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script><script type="importmap">{
   "imports": {}
 }</script></head><body>
+<script>window.livecodes = window.livecodes || {};</script><title>Oms</title><meta name="title" content="Oms"><meta name="description" content="Edit noteork"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><style id="__livecodes_styles__"></style><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script>
+<script>window.livecodes = window.livecodes || {};</script><title>Update version oms</title><meta name="title" content="Update version oms"><meta name="description" content="Time 30 sec"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="./style.css"><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script>
 
 
     <script>window.livecodes = window.livecodes || {};</script>
@@ -147,8 +151,26 @@
         /* Notification Bell */
         .notification-bell { position: relative; cursor: pointer; }
         .notification-badge { position: absolute; top: -5px; right: -5px; background-color: #ef4444; color: white; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; }
-        .notification-dropdown { position: absolute; top: 100%; right: 0; width: 300px; background: white; border-radius: 0.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 100; display: none; }
-        .notification-dropdown.show { display: block; }
+        .notification-dropdown {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            width: 300px;
+            background: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            z-index: 100;
+            display: none; /* initially hidden */
+            flex-direction: column;
+            max-height: 60vh; /* Set a max height */
+        }
+        .notification-dropdown.show {
+            display: flex; /* Use flex to show */
+        }
+        #notifications-list {
+            overflow-y: auto; /* Enable scrolling on the list */
+            flex-grow: 1;
+        }
         .notification-item { padding: 0.75rem; border-bottom: 1px solid #e5e7eb; cursor: pointer; position: relative; }
         .notification-item:hover { background-color: #f9fafb; }
         .notification-item:last-child { border-bottom: none; }
@@ -374,6 +396,8 @@
 
     let db;
     let allOrders = [];
+    let allReminders = [];
+    let knownOrderIds = new Set();
     let confirmationCallback = null;
     let currentFilter = 'all';
     let currentSort = { column: 'pickupDate', direction: 'asc' };
@@ -382,7 +406,7 @@
     let notifications = [];
     let unreadNotifications = 0;
     let lastNotificationTime = 0;
-    let todayNotifications = new Set(); // Track notifications for today
+    let todayNotifications = new Set();
     
     const searchInput = document.getElementById('search-input');
     const modal = document.getElementById('confirmation-modal');
@@ -400,77 +424,55 @@
 
     // --- VOICE NOTIFICATION SYSTEM ---
     function showVoiceNotification(message) {
-        // Prevent spamming notifications
         const now = Date.now();
         if (now - lastNotificationTime < 1000) return;
         lastNotificationTime = now;
         
-        // Update notification text
         voiceNotificationText.textContent = message;
-        
-        // Show notification
         voiceNotification.classList.add('show');
         
-        // Auto-hide after 30 seconds
-        setTimeout(() => {
-            voiceNotification.classList.remove('show');
-        }, 30000);
+        setTimeout(() => { voiceNotification.classList.remove('show'); }, 30000);
         
-        // Speak the notification in Hindi
         speakNotification(message);
     }
 
     function speakNotification(message) {
         if ('speechSynthesis' in window) {
-            // Create custom Hindi messages
             let textToSpeak = "";
-            
-            if (message.includes("New order")) {
-                // Extract customer name from new order message
-                const nameMatch = message.match(/New order for (.+?) is ready/);
-                if (nameMatch && nameMatch[1]) {
-                    const customerName = nameMatch[1];
-                    textToSpeak = `नमस्कार, ${customerName}! आपका ऑर्डर पूरा हो गया है और पिकअप के लिए तैयार है। धन्यवाद, नवरोस स्टिचिंग पॉइंट।`;
-                } else {
-                    textToSpeak = "नया ऑर्डर आया है।";
-                }
-            } else if (message.includes("Payment reminder")) {
-                // Extract customer name from payment reminder
-                const nameMatch = message.match(/Payment reminder for (.+?)!/);
-                if (nameMatch && nameMatch[1]) {
-                    const customerName = nameMatch[1];
-                    textToSpeak = `धन्यवाद, ${customerName}! आपका भुगतान अभी तक प्राप्त नहीं हुआ है। नवरोस स्टिचिंग पॉइंट।`;
-                } else {
-                    textToSpeak = "भुगतान अभी तक प्राप्त नहीं हुआ है।";
-                }
-            } else if (message.includes("over pickup date")) {
-                // For overdue orders
-                const nameMatch = message.match(/over pickup date hai (.+?) ka/);
-                if (nameMatch && nameMatch[1]) {
-                    const customerName = nameMatch[1];
-                    textToSpeak = `नमस्कार! कृपया जांचें कि ${customerName} का ऑर्डर पिकअप के लिए अतिरिक्त है। नवरोस स्टिचिंग पॉइंट।`;
-                } else {
-                    textToSpeak = "कृपया जांचें कि कोई ऑर्डर पिकअप के लिए अतिरिक्त है।";
-                }
+            if (message.startsWith("New order for")) {
+                const customerName = message.replace("New order for ", "");
+                textToSpeak = `नया ऑर्डर आया है, ${customerName} के लिए।`;
+            } else if (message.startsWith("Reminder:")) {
+                const reminderText = message.replace("Reminder: ", "");
+                textToSpeak = `रिमाइंडर: ${reminderText}`;
+            } else if (message.includes("Outstanding balance")) {
+                const orderNumberMatch = message.match(/#(\S+)/);
+                if (orderNumberMatch) textToSpeak = `ऑर्डर नंबर ${orderNumberMatch[1]} का पेमेंट बकाया है।`;
+            } else if (message.includes("Overdue pickup")) {
+                const orderNumberMatch = message.match(/#(\S+)/);
+                if (orderNumberMatch) textToSpeak = `ऑर्डर नंबर ${orderNumberMatch[1]} का पिकअप ओवरड्यू है।`;
             } else {
-                // Default Hindi message
-                textToSpeak = "नवरोस स्टिचिंग पॉइंट। " + message;
+                textToSpeak = message; // Fallback
             }
-            
             const utterance = new SpeechSynthesisUtterance(textToSpeak);
-            utterance.lang = 'hi-IN'; // Hindi language
-            utterance.rate = 1.0; // Normal speed
+            utterance.lang = 'hi-IN';
+            utterance.rate = 1.0;
             speechSynthesis.speak(utterance);
         }
     }
 
-    // --- MODIFIED NOTIFICATION SYSTEM ---
-    function addNotification(message, type, orderId = null) {
+    // --- NOTIFICATION SYSTEM ---
+    function addNotification(message, type, entityId = null) {
+        const today = new Date().toDateString();
+        const notificationKey = `${type}_${entityId || message}_${today}`;
+        if (todayNotifications.has(notificationKey)) return; // Prevents re-adding and re-announcing
+        todayNotifications.add(notificationKey);
+
         const notification = {
             id: Date.now(),
             message,
             type,
-            orderId,
+            orderId: type !== 'reminder' ? entityId : null,
             timestamp: new Date(),
             read: false
         };
@@ -479,23 +481,13 @@
         unreadNotifications++;
         updateNotificationBadge();
         renderNotifications();
-        
-        // Show voice notification only once per day
-        const today = new Date().toDateString();
-        const notificationKey = `${type}_${message}_${today}`;
-        
-        if (!todayNotifications.has(notificationKey)) {
-            todayNotifications.add(notificationKey);
-            showVoiceNotification(message);
-        }
+        showVoiceNotification(message);
     }
 
-    // --- MODIFIED CHECK FOR NOTIFICATIONS ---
     function checkForNotifications() {
         const now = new Date();
         const today = now.toDateString();
         
-        // Reset daily notifications at midnight
         if (lastNotificationTime && new Date(lastNotificationTime).toDateString() !== today) {
             todayNotifications.clear();
         }
@@ -505,55 +497,22 @@
             const { balance } = calculateTotals(order);
             const status = order.pipelineStatus || 'new';
             
-            // Check for overdue pickups
             if (pickupDate && pickupDate < now.toISOString().split('T')[0] && status !== 'completed') {
-                const notificationExists = notifications.some(n => 
-                    n.message.includes(`Overdue pickup for order #${order.orderNumber}`)
-                );
-                if (!notificationExists) {
-                    addNotification(`Overdue pickup for order #${order.orderNumber}`, 'overdue', order.id);
-                }
+                addNotification(`Overdue pickup for order #${order.orderNumber}`, 'overdue', order.id);
             }
             
-            // Check for outstanding balances
             if (balance > 0.01 && status !== 'completed') {
-                const notificationExists = notifications.some(n => 
-                    n.message.includes(`Outstanding balance for order #${order.orderNumber}`)
-                );
-                if (!notificationExists) {
-                    addNotification(`Outstanding balance for order #${order.orderNumber}`, 'balance', order.id);
-                }
+                addNotification(`Outstanding balance for order #${order.orderNumber}`, 'balance', order.id);
             }
         });
-    }
 
-    // --- NEW FUNCTION FOR NEW ORDERS ---
-    function handleNewOrders() {
-        // Check for new orders (last 5 minutes)
-        const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-        const recentOrders = allOrders.filter(order => {
-            const orderDate = new Date(order.lastUpdated || order.createdAt);
-            return orderDate > fiveMinutesAgo && order.pipelineStatus === 'new';
-        });
-        
-        if (recentOrders.length > 0) {
-            if (recentOrders.length === 1) {
-                const order = recentOrders[0];
-                const description = order.type === 'stitching' 
-                    ? (order.items || []).map(i => i.item).join(', ')
-                    : (order.description || 'Alteration');
-                showVoiceNotification(`नया ऑर्डर: ${order.customerName} की ${description} के लिए।`);
-            } else {
-                // For multiple new orders
-                const orderDetails = recentOrders.map(order => {
-                    const description = order.type === 'stitching' 
-                        ? (order.items || []).map(i => i.item).join(', ')
-                        : (order.description || 'Alteration');
-                    return `${order.customerName} की ${description}`;
-                }).join(' और ');
-                showVoiceNotification(`नये ऑर्डर: ${orderDetails} के लिए।`);
+        const fiveMinutesFromNow = new Date(now.getTime() + 5 * 60 * 1000);
+        allReminders.forEach(reminder => {
+            const reminderDate = new Date(reminder.date);
+            if (!reminder.completed && reminderDate > now && reminderDate <= fiveMinutesFromNow) {
+                addNotification(`Reminder: ${reminder.text}`, 'reminder', reminder.id);
             }
-        }
+        });
     }
 
     // --- HELPER FUNCTIONS ---
@@ -601,60 +560,48 @@
         window.open(`https://wa.me/91${mobile.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(message)}`, '_blank');
     }
 
-    // --- NOTIFICATION SYSTEM ---
+    // --- NOTIFICATION UI ---
     function updateNotificationBadge() {
         notificationBadge.textContent = unreadNotifications > 0 ? unreadNotifications : '';
         notificationBadge.style.display = unreadNotifications > 0 ? 'flex' : 'none';
     }
 
     function renderNotifications() {
-        notificationsList.innerHTML = '';
-        
-        if (notifications.length === 0) {
-            notificationsList.innerHTML = '<div class="p-4 text-center text-gray-500">No notifications</div>';
-            return;
+        notificationsList.innerHTML = notifications.length === 0 
+            ? '<div class="p-4 text-center text-gray-500">No notifications</div>'
+            : notifications.map(notification => `
+                <div class="notification-item ${!notification.read ? 'notification-highlight' : ''}" onclick="handleNotificationClick(${notification.id})">
+                    <div class="font-medium">${notification.message}</div>
+                    <div class="notification-time">${new Date(notification.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                    <button class="notification-close" onclick="event.stopPropagation(); closeNotification(${notification.id})">×</button>
+                </div>
+            `).join('');
+    }
+    
+    function handleNotificationClick(notificationId) {
+        const notification = notifications.find(n => n.id === notificationId);
+        if (notification) {
+            if (!notification.read) {
+                notification.read = true;
+                unreadNotifications--;
+                updateNotificationBadge();
+                renderNotifications();
+            }
+            if (notification.orderId && notification.type !== 'reminder') {
+                scrollToOrder(notification.orderId);
+            }
+            notificationDropdown.classList.remove('show');
         }
-        
-        notifications.forEach(notification => {
-            const notificationItem = document.createElement('div');
-            notificationItem.className = `notification-item ${!notification.read ? 'notification-highlight' : ''}`;
-            notificationItem.innerHTML = `
-                <div class="font-medium">${notification.message}</div>
-                <div class="notification-time">${formatTime(notification.timestamp)}</div>
-                <button class="notification-close" onclick="closeNotification(${notification.id})">×</button>
-            `;
-            
-            notificationItem.addEventListener('click', () => {
-                if (!notification.read) {
-                    notification.read = true;
-                    unreadNotifications--;
-                    updateNotificationBadge();
-                    renderNotifications();
-                }
-                
-                if (notification.orderId) {
-                    scrollToOrder(notification.orderId);
-                }
-                
-                notificationDropdown.classList.remove('show');
-            });
-            
-            notificationsList.appendChild(notificationItem);
-        });
     }
 
     function closeNotification(notificationId) {
         const index = notifications.findIndex(n => n.id === notificationId);
         if (index !== -1) {
+            if (!notifications[index].read) unreadNotifications--;
             notifications.splice(index, 1);
-            unreadNotifications = notifications.filter(n => !n.read).length;
             updateNotificationBadge();
             renderNotifications();
         }
-    }
-
-    function formatTime(date) {
-        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
     function scrollToOrder(orderId) {
@@ -662,9 +609,7 @@
         if (row) {
             row.scrollIntoView({ behavior: 'smooth', block: 'center' });
             row.classList.add('notification-highlight');
-            setTimeout(() => {
-                row.classList.remove('notification-highlight');
-            }, 2000);
+            setTimeout(() => { row.classList.remove('notification-highlight'); }, 2000);
         }
     }
 
@@ -736,9 +681,6 @@
         updateSortIndicators();
         updateFilterCounts();
         setupSelectionHandlers(filteredOrders.map(o => o.id));
-        
-        // Check for notifications after rendering
-        checkForNotifications();
     }
     
     function createOrderRowHTML(order) {
@@ -906,13 +848,36 @@
         try { firebase.initializeApp(firebaseConfig); db = firebase.database(); } catch (e) { console.error("Firebase init failed:", e); }
     }
 
-    function fetchAndRenderOrders() {
+    function setupFirebaseListeners() {
         if (!db) return;
+        
         db.ref('orders').on('value', (snapshot) => {
             const ordersData = snapshot.val() || {};
-            allOrders = Object.entries(ordersData).map(([key, value]) => ({...value, id: value.id || key, firebaseKey: key, pipelineStatus: value.pipelineStatus || (value.status === 'Completed' ? 'completed' : 'new') }));
+            const newOrdersList = Object.entries(ordersData).map(([key, value]) => ({
+                ...value, 
+                id: value.id || key, 
+                firebaseKey: key, 
+                pipelineStatus: value.pipelineStatus || (value.status === 'Completed' ? 'completed' : 'new') 
+            }));
+
+            // Detect new orders for notification, but not on the very first load
+            if (knownOrderIds.size > 0) {
+                newOrdersList.forEach(order => {
+                    if (!knownOrderIds.has(order.id)) {
+                        addNotification(`New order for ${order.customerName}`, 'new_order', order.id);
+                    }
+                });
+            }
+            
+            knownOrderIds = new Set(newOrdersList.map(o => o.id));
+            allOrders = newOrdersList;
             renderTable();
         }, (error) => console.error("Firebase read failed:", error));
+
+        db.ref('reminders').on('value', (snapshot) => {
+            const remindersData = snapshot.val() || {};
+            allReminders = Object.values(remindersData).map(r => ({...r}));
+        });
     }
     
     async function updateOrderStatusInFirebase(orderId, newPipelineStatus) {
@@ -961,8 +926,231 @@
         document.getElementById('payment-modal').classList.remove('hidden');
     }
 
-    function openEditModal(orderId) { /* existing logic from previous version */ }
-    function submitEditForm() { /* existing logic from previous version */ }
+    function addStitchingItemRow() {
+        const container = document.getElementById('edit-items-list');
+        const itemIndex = container.children.length;
+        const newItem = document.createElement('div');
+        newItem.className = 'bg-gray-50 p-3 rounded-lg border';
+        newItem.dataset.itemIndex = itemIndex;
+        newItem.innerHTML = `
+            <div class="flex justify-between items-center mb-2">
+              <label class="block text-sm font-medium text-gray-600">Item ${itemIndex + 1}</label>
+              <button type="button" class="text-red-500 text-sm remove-item-btn">&times; Remove</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs text-gray-500">Item Name</label>
+                  <input type="text" name="item-name" class="w-full mt-1 px-2 py-1 border border-gray-300 rounded-md text-sm" value="">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500">Charges (₹)</label>
+                  <input type="number" name="charges" class="w-full mt-1 px-2 py-1 border border-gray-300 rounded-md text-sm" value="0" step="0.01" min="0">
+                </div>
+                <div class="col-span-2">
+                  <label class="block text-xs text-gray-500">Pickup Date</label>
+                  <input type="date" name="pickupDate" class="w-full mt-1 px-2 py-1 border border-gray-300 rounded-md text-sm" value="">
+                </div>
+                <div class="col-span-2">
+                  <label class="block text-xs text-gray-500">Notes</label>
+                  <textarea name="notes" class="w-full mt-1 px-2 py-1 border border-gray-300 rounded-md text-sm" rows="2"></textarea>
+                </div>
+            </div>`;
+        container.appendChild(newItem);
+    }
+
+    function addBulkItemRow() {
+        const container = document.getElementById('edit-items-list');
+        const itemIndex = container.children.length;
+        const newItem = document.createElement('div');
+        newItem.className = 'bg-gray-50 p-3 rounded-lg border';
+        newItem.dataset.itemIndex = itemIndex;
+        newItem.innerHTML = `
+            <div class="flex justify-between items-center mb-2">
+              <label class="block text-sm font-medium text-gray-600">Item ${itemIndex + 1}</label>
+              <button type="button" class="text-red-500 text-sm remove-item-btn">&times; Remove</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs text-gray-500">Description</label>
+                  <input type="text" name="item-description" class="w-full mt-1 px-2 py-1 border border-gray-300 rounded-md text-sm" value="">
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500">Amount (₹)</label>
+                  <input type="number" name="item-amount" class="w-full mt-1 px-2 py-1 border border-gray-300 rounded-md text-sm" value="0" step="0.01" min="0">
+                </div>
+            </div>`;
+        container.appendChild(newItem);
+    }
+
+    function openEditModal(orderId) {
+        const order = allOrders.find(o => o.id === orderId);
+        if (!order) {
+            alert('Order not found.');
+            return;
+        }
+
+        const modal = document.getElementById('edit-order-modal');
+        const form = document.getElementById('edit-order-form');
+        document.getElementById('edit-modal-title').textContent = `Edit Order #${order.orderNumber}`;
+
+        let formHtml = `<input type="hidden" id="edit-order-id" value="${order.id}">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium">Customer Name</label>
+                    <input type="text" id="edit-customer-name" class="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md" value="${order.customerName || ''}" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium">Mobile</label>
+                    <input type="tel" id="edit-customer-mobile" class="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md" value="${order.customerMobile || ''}" required>
+                </div>
+            </div>`;
+
+        if (order.type === 'stitching') {
+            formHtml += `<h4 class="font-semibold mt-4 border-t pt-4">Items</h4><div id="edit-items-list" class="space-y-3">`;
+            (order.items || []).forEach((item, idx) => {
+                formHtml += `
+                <div class="bg-gray-50 p-3 rounded-lg border" data-item-index="${idx}">
+                  <div class="flex justify-between items-center mb-2">
+                    <label class="block text-sm font-medium text-gray-600">Item ${idx + 1}</label>
+                    <button type="button" class="text-red-500 text-sm remove-item-btn">&times; Remove</button>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                      <div>
+                        <label class="block text-xs text-gray-500">Item Name</label>
+                        <input type="text" name="item-name" class="w-full mt-1 px-2 py-1 border border-gray-300 rounded-md text-sm" value="${item.item || ''}">
+                      </div>
+                      <div>
+                        <label class="block text-xs text-gray-500">Charges (₹)</label>
+                        <input type="number" name="charges" class="w-full mt-1 px-2 py-1 border border-gray-300 rounded-md text-sm" value="${item.charges || 0}" step="0.01" min="0">
+                      </div>
+                      <div class="col-span-2">
+                        <label class="block text-xs text-gray-500">Pickup Date</label>
+                        <input type="date" name="pickupDate" class="w-full mt-1 px-2 py-1 border border-gray-300 rounded-md text-sm" value="${item.pickupDate || ''}">
+                      </div>
+                      <div class="col-span-2">
+                        <label class="block text-xs text-gray-500">Notes</label>
+                        <textarea name="notes" class="w-full mt-1 px-2 py-1 border border-gray-300 rounded-md text-sm" rows="2">${item.notes || ''}</textarea>
+                      </div>
+                  </div>
+                </div>`;
+            });
+            formHtml += `</div><button type="button" id="add-stitching-item-btn" class="text-sm text-indigo-600 hover:underline mt-2">+ Add Item</button>`;
+
+        } else if (order.type === 'alteration') {
+            formHtml += `
+              <div class="mt-4 border-t pt-4">
+                <label class="block text-sm font-medium">Service Description</label>
+                <textarea id="edit-description" class="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md">${order.description || ''}</textarea>
+              </div>
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm font-medium">Charges (₹)</label>
+                  <input type="number" id="edit-charges" class="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md" value="${order.charges || 0}" step="0.01" min="0">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium">Pickup Date</label>
+                  <input type="date" id="edit-pickup-date" class="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md" value="${order.pickupDate || ''}">
+                </div>
+              </div>`;
+        } else if (order.type === 'bulk') {
+            formHtml += `<h4 class="font-semibold mt-4 border-t pt-4">Bulk Items</h4><div id="edit-items-list" class="space-y-3">`;
+            (order.items || []).forEach((item, idx) => {
+                formHtml += `
+                <div class="bg-gray-50 p-3 rounded-lg border" data-item-index="${idx}">
+                  <div class="flex justify-between items-center mb-2">
+                    <label class="block text-sm font-medium text-gray-600">Item ${idx + 1}</label>
+                     <button type="button" class="text-red-500 text-sm remove-item-btn">&times; Remove</button>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                      <div>
+                        <label class="block text-xs text-gray-500">Description</label>
+                        <input type="text" name="item-description" class="w-full mt-1 px-2 py-1 border border-gray-300 rounded-md text-sm" value="${item.description || ''}">
+                      </div>
+                      <div>
+                        <label class="block text-xs text-gray-500">Amount (₹)</label>
+                        <input type="number" name="item-amount" class="w-full mt-1 px-2 py-1 border border-gray-300 rounded-md text-sm" value="${item.amount || 0}" step="0.01" min="0">
+                      </div>
+                  </div>
+                </div>`;
+            });
+            formHtml += `</div><button type="button" id="add-bulk-item-btn" class="text-sm text-indigo-600 hover:underline mt-2">+ Add Item</button>`;
+        }
+
+        form.innerHTML = formHtml;
+        modal.classList.remove('hidden');
+
+        // Attach event listeners for dynamic items
+        if (order.type === 'stitching' || order.type === 'bulk') {
+            form.onclick = (e) => { // Use onclick to replace any old listeners
+                if (e.target.matches('.remove-item-btn')) {
+                    e.target.closest('[data-item-index]').remove();
+                } else if (e.target.matches('#add-stitching-item-btn')) {
+                    addStitchingItemRow();
+                } else if (e.target.matches('#add-bulk-item-btn')) {
+                    addBulkItemRow();
+                }
+            };
+        }
+    }
+
+    async function submitEditForm() {
+        const orderId = document.getElementById('edit-order-id').value;
+        const order = allOrders.find(o => o.id.toString() === orderId.toString());
+        if (!order) {
+            alert('Order not found.');
+            return;
+        }
+
+        const updates = {
+            customerName: document.getElementById('edit-customer-name').value.trim(),
+            customerMobile: document.getElementById('edit-customer-mobile').value.trim(),
+            lastUpdated: new Date().toISOString()
+        };
+        
+        if (!updates.customerName || !updates.customerMobile) {
+            alert('Customer name and mobile are required.');
+            return;
+        }
+
+        if (order.type === 'stitching') {
+            const items = Array.from(document.querySelectorAll('#edit-items-list [data-item-index]')).map(itemDiv => {
+                return {
+                    item: itemDiv.querySelector('[name="item-name"]').value.trim(),
+                    charges: parseFloat(itemDiv.querySelector('[name="charges"]').value) || 0,
+                    pickupDate: itemDiv.querySelector('[name="pickupDate"]').value,
+                    notes: itemDiv.querySelector('[name="notes"]').value.trim(),
+                };
+            });
+            updates.items = items;
+        } else if (order.type === 'alteration') {
+            updates.description = document.getElementById('edit-description').value.trim();
+            updates.charges = parseFloat(document.getElementById('edit-charges').value) || 0;
+            updates.pickupDate = document.getElementById('edit-pickup-date').value;
+        } else if (order.type === 'bulk') {
+            const items = Array.from(document.querySelectorAll('#edit-items-list [data-item-index]')).map(itemDiv => {
+                return {
+                    description: itemDiv.querySelector('[name="item-description"]').value.trim(),
+                    amount: parseFloat(itemDiv.querySelector('[name="item-amount"]').value) || 0,
+                };
+            });
+            updates.items = items;
+            updates.charges = items.reduce((sum, item) => sum + item.amount, 0);
+        }
+        
+        const tempUpdatedOrder = { ...order, ...updates };
+        const { totalCharges } = calculateTotals(tempUpdatedOrder);
+        
+        updates.paymentReceived = (tempUpdatedOrder.receivedPayment || 0) >= totalCharges;
+
+        try {
+            await db.ref(`orders/${order.firebaseKey}`).update(updates);
+            closeModal('edit-order-modal');
+        } catch (error) {
+            console.error("Failed to update order:", error);
+            alert("Failed to update order. Check console for details.");
+        }
+    }
+
     function deleteOrder(orderId) {
         const order = allOrders.find(o => o.id === orderId);
         if (!order) return;
@@ -975,28 +1163,24 @@
     document.addEventListener('DOMContentLoaded', () => {
         initializeFirebase();
         renderFilterButtons();
-        fetchAndRenderOrders();
+        setupFirebaseListeners();
         
-        // Notification system setup
         notificationBell.addEventListener('click', (e) => {
             e.stopPropagation();
             notificationDropdown.classList.toggle('show');
         });
         
-        // Close dropdown when clicking elsewhere
         document.addEventListener('click', (e) => {
             if (!notificationBell.contains(e.target)) {
                 notificationDropdown.classList.remove('show');
             }
         });
         
-        // Close voice notification when close button is clicked
         voiceNotificationClose.addEventListener('click', () => {
             voiceNotification.classList.remove('show');
         });
         
-        // Add interval to check for new orders
-        setInterval(handleNewOrders, 30000); // Check every 30 seconds
+        setInterval(checkForNotifications, 60000); // Check every minute
         
         let debounceTimer;
         searchInput.addEventListener('input', () => { clearTimeout(debounceTimer); debounceTimer = setTimeout(renderTable, 250); });
@@ -1009,10 +1193,10 @@
 
         document.getElementById('payment-form').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const orderId = Number(document.getElementById('payment-order-id').value);
+            const orderId = document.getElementById('payment-order-id').value;
             const amount = parseFloat(document.getElementById('payment-amount').value);
             const mode = document.getElementById('payment-mode').value;
-            const order = allOrders.find(o => o.id === orderId);
+            const order = allOrders.find(o => o.id.toString() === orderId.toString());
             if (!order || isNaN(amount) || amount <= 0) { alert('Invalid amount'); return; }
             const newPayment = { id: Date.now(), amount, date: new Date().toISOString(), mode };
             const updatedPayments = [...(order.payments || []), newPayment];
@@ -1024,8 +1208,7 @@
                     lastUpdated: new Date().toISOString()
                 });
                 closeModal('payment-modal');
-                // Add notification for successful payment
-                addNotification(`Payment received for order #${order.orderNumber}`, 'payment', orderId);
+                addNotification(`Payment received for order #${order.orderNumber}`, 'payment', order.id);
             } catch (error) { console.error("Failed to save payment:", error); alert("Failed to save payment."); }
         });
 
@@ -1061,8 +1244,9 @@
     window.closeModal = closeModal;
     window.sendWhatsAppMessage = sendWhatsAppMessage;
     window.closeNotification = closeNotification;
+    window.handleNotificationClick = handleNotificationClick;
 </script>
 
 
 <script></script>
-<script src="./script.js"></script></body></html>
+<script src="./script.js"></script><script></script><script src="./script.js"></script></body></html>
