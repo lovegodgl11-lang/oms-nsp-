@@ -1,9 +1,8 @@
 <!DOCTYPE html>
-<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>Oms</title><meta name="title" content="Oms"><meta name="description" content="Update version "><meta charset="UTF-8">
+<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>OMS update </title><meta name="title" content="OMS update "><meta name="description" content="With voice msg "><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="./style.css"><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script><script type="importmap">{
   "imports": {}
 }</script></head><body>
-
 
 
     <meta charset="UTF-8">
@@ -132,6 +131,36 @@
         .whatsapp-actions:hover .whatsapp-menu { display: block; }
         .whatsapp-menu button { display: block; width: 100%; padding: 8px 12px; text-align: left; white-space: nowrap; background: none; border: none; cursor: pointer; font-size: 14px; line-height: 1.5; color: #333; }
         .whatsapp-menu button:hover { background-color: #f5f5f5; }
+        
+        /* Notification Bell */
+        .notification-bell { position: relative; cursor: pointer; }
+        .notification-badge { position: absolute; top: -5px; right: -5px; background-color: #ef4444; color: white; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; }
+        .notification-dropdown { position: absolute; top: 100%; right: 0; width: 300px; background: white; border-radius: 0.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 100; display: none; }
+        .notification-dropdown.show { display: block; }
+        .notification-item { padding: 0.75rem; border-bottom: 1px solid #e5e7eb; cursor: pointer; }
+        .notification-item:hover { background-color: #f9fafb; }
+        .notification-item:last-child { border-bottom: none; }
+        .notification-time { font-size: 0.75rem; color: #6b7280; }
+        .notification-highlight { background-color: #dbeafe; }
+        
+        /* Voice notification */
+        .voice-notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: #10b981;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transform: translateX(150%);
+            transition: transform 0.3s ease-out;
+            z-index: 1000;
+            max-width: 300px;
+        }
+        .voice-notification.show {
+            transform: translateX(0);
+        }
     </style>
 
 
@@ -142,6 +171,16 @@
         </div>
         <div class="flex items-center gap-4 w-full sm:w-auto">
             <input type="search" id="search-input" placeholder="Search orders..." class="w-full sm:w-auto px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            <div class="notification-bell" id="notification-bell">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+                </svg>
+                <span class="notification-badge" id="notification-badge">0</span>
+                <div class="notification-dropdown" id="notification-dropdown">
+                    <div class="p-2 text-sm font-semibold text-gray-700 border-b">Notifications</div>
+                    <div id="notifications-list"></div>
+                </div>
+            </div>
             <a href="index.html" class="text-sm font-semibold text-indigo-600 hover:text-indigo-800 flex-shrink-0">Main App</a>
         </div>
     </header>
@@ -230,6 +269,11 @@
         </table>
     </main>
 
+    <!-- Voice Notification -->
+    <div id="voice-notification" class="voice-notification">
+        <div id="voice-notification-text">New order added!</div>
+    </div>
+
     <!-- Modals -->
     <div id="confirmation-modal" class="modal hidden" role="dialog" aria-modal="true">
       <div class="modal-content text-center">
@@ -296,7 +340,7 @@
         edit: `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.5L15.232 5.232z" /></svg>`,
         delete: `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>`,
         receive: `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" /></svg>`,
-        whatsapp: `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.894 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.886-.001 2.267.651 4.383 1.803 6.166l-1.225 4.485 4.574-1.196z M12 5.583c.365 0 .703.111 1.002.316l.11.063c.27.185.27.516.035.797l-2.455 4.095c-.236.394-.099.811.306 1.018l.112.054c.48.243.987.362 1.553.362.593 0 1.192-.128 1.776-.39l.114-.05c.345-.165.732.14.595.53l-1.264 3.447c-.137.39-.56.632-.99.533l-.116-.023c-1.003-.19-1.958-.613-2.813-1.258l-.092-.063c-.855-.645-1.523-1.476-1.95-2.435l-.048-.113c-.237-.563.264-1.08.872-1.042l.115.006c.48.023.935.165 1.348.42l.09.048c.305.165.65.048.797-.264l1.18-2.455c.148-.318.048-.714-.249-.888l-.092-.048c-.287-.156-.593-.243-.913-.243-.332 0-.655.086-.948.243l-.09.056c-.33.208-.768.035-.872-.345l-.27-1.13c-.104-.428.165-.833.595-.913l.116-.023c.332-.063.67-.094 1.018-.094z"/></svg>`,
+        whatsapp: `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.894 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.886-.001 2.267.651 4.383 1.803 6.166l-1.225 4.485 4.574-1.196z M12 5.583c.365 0 .703.111 1.002.316l.11.063c.27.185.27.516.035.797l-2.455 4.095c-.236.394-.099.811.306 1.018l.112.054c.48.243.987.362 1.553.362.593 0 1.192-.128 1.776-.39l.114-.05c.345-.165.732.14.595.53l-1.264 3.447c-.137.39-.56.632-.99.533l-.116-.023c-1.003-.19-1.958-.613-2.813-1.258l-.092-.063c-.855-.645-1.523-1.476-1.95-2.435l-.048-.113c-.237-.563.264-1.08.872-1.042l.115.006c.48.023.935.165 1.348.42l.09.048c.305.165.65.048.797-.264l1.18-2.455c.148-.318.048-.714-.249-.888l-.092-.048c-.287-.156-.593-.243-.913-.243-.332 0-.655.086-.948.243l-.09.056c-.33.208-.768.035-.872-.345l-.27-1.13c-.104-.428.165-.833.595-.913l.116-.023c.332-.063.67-.094 1.018-.094z" /></svg>`,
         phone: `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z" /></svg>`
     };
 
@@ -307,6 +351,9 @@
     let currentSort = { column: 'pickupDate', direction: 'asc' };
     let currentAdvancedFilters = {};
     let selectedOrderIds = new Set();
+    let notifications = [];
+    let unreadNotifications = 0;
+    let lastNotificationTime = 0;
     
     const searchInput = document.getElementById('search-input');
     const modal = document.getElementById('confirmation-modal');
@@ -314,6 +361,12 @@
     const tableFoot = document.getElementById('table-foot');
     const filterContainer = document.getElementById('filter-container');
     const bulkActionsContainer = document.getElementById('bulk-actions-container');
+    const notificationBell = document.getElementById('notification-bell');
+    const notificationBadge = document.getElementById('notification-badge');
+    const notificationDropdown = document.getElementById('notification-dropdown');
+    const notificationsList = document.getElementById('notifications-list');
+    const voiceNotification = document.getElementById('voice-notification');
+    const voiceNotificationText = document.getElementById('voice-notification-text');
 
     // --- HELPER FUNCTIONS ---
     function getPickupDate(order) {
@@ -358,6 +411,122 @@
                 break;
         }
         window.open(`https://wa.me/91${mobile.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(message)}`, '_blank');
+    }
+
+    // --- NOTIFICATION SYSTEM ---
+    function addNotification(message, type, orderId = null) {
+        const notification = {
+            id: Date.now(),
+            message,
+            type,
+            orderId,
+            timestamp: new Date(),
+            read: false
+        };
+        
+        notifications.unshift(notification);
+        unreadNotifications++;
+        updateNotificationBadge();
+        renderNotifications();
+        
+        // Show voice notification
+        showVoiceNotification(message);
+        
+        // Auto-hide after 5 seconds
+        setTimeout(() => {
+            const index = notifications.findIndex(n => n.id === notification.id);
+            if (index !== -1) {
+                notifications.splice(index, 1);
+                unreadNotifications = notifications.filter(n => !n.read).length;
+                updateNotificationBadge();
+                renderNotifications();
+            }
+        }, 5000);
+    }
+
+    function updateNotificationBadge() {
+        notificationBadge.textContent = unreadNotifications > 0 ? unreadNotifications : '';
+        notificationBadge.style.display = unreadNotifications > 0 ? 'flex' : 'none';
+    }
+
+    function renderNotifications() {
+        notificationsList.innerHTML = '';
+        
+        if (notifications.length === 0) {
+            notificationsList.innerHTML = '<div class="p-4 text-center text-gray-500">No notifications</div>';
+            return;
+        }
+        
+        notifications.forEach(notification => {
+            const notificationItem = document.createElement('div');
+            notificationItem.className = `notification-item ${!notification.read ? 'notification-highlight' : ''}`;
+            notificationItem.innerHTML = `
+                <div class="font-medium">${notification.message}</div>
+                <div class="notification-time">${formatTime(notification.timestamp)}</div>
+            `;
+            
+            notificationItem.addEventListener('click', () => {
+                if (!notification.read) {
+                    notification.read = true;
+                    unreadNotifications--;
+                    updateNotificationBadge();
+                    renderNotifications();
+                }
+                
+                if (notification.orderId) {
+                    scrollToOrder(notification.orderId);
+                }
+                
+                notificationDropdown.classList.remove('show');
+            });
+            
+            notificationsList.appendChild(notificationItem);
+        });
+    }
+
+    function formatTime(date) {
+        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function scrollToOrder(orderId) {
+        const row = document.querySelector(`tr[data-order-id="${orderId}"]`);
+        if (row) {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            row.classList.add('notification-highlight');
+            setTimeout(() => {
+                row.classList.remove('notification-highlight');
+            }, 2000);
+        }
+    }
+
+    function showVoiceNotification(message) {
+        // Prevent spamming notifications
+        const now = Date.now();
+        if (now - lastNotificationTime < 1000) return;
+        lastNotificationTime = now;
+        
+        // Update notification text
+        voiceNotificationText.textContent = message;
+        
+        // Show notification
+        voiceNotification.classList.add('show');
+        
+        // Hide after 3 seconds
+        setTimeout(() => {
+            voiceNotification.classList.remove('show');
+        }, 3000);
+        
+        // Speak the notification in Hindi
+        speakNotification(message);
+    }
+
+    function speakNotification(message) {
+        if ('speechSynthesis' in window) {
+            const utterance = new SpeechSynthesisUtterance(message);
+            utterance.lang = 'hi-IN'; // Hindi language
+            utterance.rate = 0.9; // Slightly slower for clarity
+            speechSynthesis.speak(utterance);
+        }
     }
 
     // --- TABLE RENDERING ---
@@ -428,8 +597,40 @@
         updateSortIndicators();
         updateFilterCounts();
         setupSelectionHandlers(filteredOrders.map(o => o.id));
+        
+        // Check for notifications after rendering
+        checkForNotifications();
     }
     
+    function checkForNotifications() {
+        const now = new Date();
+        allOrders.forEach(order => {
+            const pickupDate = getPickupDate(order);
+            const { balance } = calculateTotals(order);
+            const status = order.pipelineStatus || 'new';
+            
+            // Check for overdue pickups
+            if (pickupDate && pickupDate < now.toISOString().split('T')[0] && status !== 'completed') {
+                const notificationExists = notifications.some(n => 
+                    n.message.includes(`Overdue pickup for order #${order.orderNumber}`)
+                );
+                if (!notificationExists) {
+                    addNotification(`Overdue pickup for order #${order.orderNumber}`, 'overdue', order.id);
+                }
+            }
+            
+            // Check for outstanding balances
+            if (balance > 0.01 && status !== 'completed') {
+                const notificationExists = notifications.some(n => 
+                    n.message.includes(`Outstanding balance for order #${order.orderNumber}`)
+                );
+                if (!notificationExists) {
+                    addNotification(`Outstanding balance for order #${order.orderNumber}`, 'balance', order.id);
+                }
+            }
+        });
+    }
+
     function createOrderRowHTML(order) {
         const pickupDate = getPickupDate(order);
         const { totalCharges, receivedPayment, balance } = calculateTotals(order);
@@ -666,6 +867,19 @@
         renderFilterButtons();
         fetchAndRenderOrders();
         
+        // Notification system setup
+        notificationBell.addEventListener('click', (e) => {
+            e.stopPropagation();
+            notificationDropdown.classList.toggle('show');
+        });
+        
+        // Close dropdown when clicking elsewhere
+        document.addEventListener('click', (e) => {
+            if (!notificationBell.contains(e.target)) {
+                notificationDropdown.classList.remove('show');
+            }
+        });
+        
         let debounceTimer;
         searchInput.addEventListener('input', () => { clearTimeout(debounceTimer); debounceTimer = setTimeout(renderTable, 250); });
         
@@ -692,6 +906,8 @@
                     lastUpdated: new Date().toISOString()
                 });
                 closeModal('payment-modal');
+                // Add notification for successful payment
+                addNotification(`Payment received for order #${order.orderNumber}`, 'payment', orderId);
             } catch (error) { console.error("Failed to save payment:", error); alert("Failed to save payment."); }
         });
 
