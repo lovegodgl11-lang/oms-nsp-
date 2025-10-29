@@ -1,8 +1,20 @@
 <!DOCTYPE html>
-<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>OMS update </title><meta name="title" content="OMS update "><meta name="description" content="With voice msg "><meta charset="UTF-8">
+<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>Update version oms</title><meta name="title" content="Update version oms"><meta name="description" content="Time 30 sec"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="./style.css"><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script><script type="importmap">{
   "imports": {}
 }</script></head><body>
+
+
+    <script>window.livecodes = window.livecodes || {};</script>
+    <title>OMS update </title>
+    <meta name="title" content="OMS update ">
+    <meta name="description" content="Voice confirmation ">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style id="__livecodes_styles__"></style>
+    <script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script>
+    
+
 
 
     <meta charset="UTF-8">
@@ -137,11 +149,13 @@
         .notification-badge { position: absolute; top: -5px; right: -5px; background-color: #ef4444; color: white; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; }
         .notification-dropdown { position: absolute; top: 100%; right: 0; width: 300px; background: white; border-radius: 0.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 100; display: none; }
         .notification-dropdown.show { display: block; }
-        .notification-item { padding: 0.75rem; border-bottom: 1px solid #e5e7eb; cursor: pointer; }
+        .notification-item { padding: 0.75rem; border-bottom: 1px solid #e5e7eb; cursor: pointer; position: relative; }
         .notification-item:hover { background-color: #f9fafb; }
         .notification-item:last-child { border-bottom: none; }
         .notification-time { font-size: 0.75rem; color: #6b7280; }
         .notification-highlight { background-color: #dbeafe; }
+        .notification-close { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #9ca3af; cursor: pointer; }
+        .notification-close:hover { color: #6b7280; }
         
         /* Voice notification */
         .voice-notification {
@@ -157,9 +171,22 @@
             transition: transform 0.3s ease-out;
             z-index: 1000;
             max-width: 300px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
         .voice-notification.show {
             transform: translateX(0);
+        }
+        .voice-notification-content {
+            flex-grow: 1;
+        }
+        .voice-notification-close {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
         }
     </style>
 
@@ -271,7 +298,8 @@
 
     <!-- Voice Notification -->
     <div id="voice-notification" class="voice-notification">
-        <div id="voice-notification-text">New order added!</div>
+        <div class="voice-notification-content" id="voice-notification-text">New order added!</div>
+        <button class="voice-notification-close" id="voice-notification-close">×</button>
     </div>
 
     <!-- Modals -->
@@ -354,6 +382,7 @@
     let notifications = [];
     let unreadNotifications = 0;
     let lastNotificationTime = 0;
+    let todayNotifications = new Set(); // Track notifications for today
     
     const searchInput = document.getElementById('search-input');
     const modal = document.getElementById('confirmation-modal');
@@ -367,6 +396,165 @@
     const notificationsList = document.getElementById('notifications-list');
     const voiceNotification = document.getElementById('voice-notification');
     const voiceNotificationText = document.getElementById('voice-notification-text');
+    const voiceNotificationClose = document.getElementById('voice-notification-close');
+
+    // --- VOICE NOTIFICATION SYSTEM ---
+    function showVoiceNotification(message) {
+        // Prevent spamming notifications
+        const now = Date.now();
+        if (now - lastNotificationTime < 1000) return;
+        lastNotificationTime = now;
+        
+        // Update notification text
+        voiceNotificationText.textContent = message;
+        
+        // Show notification
+        voiceNotification.classList.add('show');
+        
+        // Auto-hide after 30 seconds
+        setTimeout(() => {
+            voiceNotification.classList.remove('show');
+        }, 30000);
+        
+        // Speak the notification in Hindi
+        speakNotification(message);
+    }
+
+    function speakNotification(message) {
+        if ('speechSynthesis' in window) {
+            // Create custom Hindi messages
+            let textToSpeak = "";
+            
+            if (message.includes("New order")) {
+                // Extract customer name from new order message
+                const nameMatch = message.match(/New order for (.+?) is ready/);
+                if (nameMatch && nameMatch[1]) {
+                    const customerName = nameMatch[1];
+                    textToSpeak = `नमस्कार, ${customerName}! आपका ऑर्डर पूरा हो गया है और पिकअप के लिए तैयार है। धन्यवाद, नवरोस स्टिचिंग पॉइंट।`;
+                } else {
+                    textToSpeak = "नया ऑर्डर आया है।";
+                }
+            } else if (message.includes("Payment reminder")) {
+                // Extract customer name from payment reminder
+                const nameMatch = message.match(/Payment reminder for (.+?)!/);
+                if (nameMatch && nameMatch[1]) {
+                    const customerName = nameMatch[1];
+                    textToSpeak = `धन्यवाद, ${customerName}! आपका भुगतान अभी तक प्राप्त नहीं हुआ है। नवरोस स्टिचिंग पॉइंट।`;
+                } else {
+                    textToSpeak = "भुगतान अभी तक प्राप्त नहीं हुआ है।";
+                }
+            } else if (message.includes("over pickup date")) {
+                // For overdue orders
+                const nameMatch = message.match(/over pickup date hai (.+?) ka/);
+                if (nameMatch && nameMatch[1]) {
+                    const customerName = nameMatch[1];
+                    textToSpeak = `नमस्कार! कृपया जांचें कि ${customerName} का ऑर्डर पिकअप के लिए अतिरिक्त है। नवरोस स्टिचिंग पॉइंट।`;
+                } else {
+                    textToSpeak = "कृपया जांचें कि कोई ऑर्डर पिकअप के लिए अतिरिक्त है।";
+                }
+            } else {
+                // Default Hindi message
+                textToSpeak = "नवरोस स्टिचिंग पॉइंट। " + message;
+            }
+            
+            const utterance = new SpeechSynthesisUtterance(textToSpeak);
+            utterance.lang = 'hi-IN'; // Hindi language
+            utterance.rate = 1.0; // Normal speed
+            speechSynthesis.speak(utterance);
+        }
+    }
+
+    // --- MODIFIED NOTIFICATION SYSTEM ---
+    function addNotification(message, type, orderId = null) {
+        const notification = {
+            id: Date.now(),
+            message,
+            type,
+            orderId,
+            timestamp: new Date(),
+            read: false
+        };
+        
+        notifications.unshift(notification);
+        unreadNotifications++;
+        updateNotificationBadge();
+        renderNotifications();
+        
+        // Show voice notification only once per day
+        const today = new Date().toDateString();
+        const notificationKey = `${type}_${message}_${today}`;
+        
+        if (!todayNotifications.has(notificationKey)) {
+            todayNotifications.add(notificationKey);
+            showVoiceNotification(message);
+        }
+    }
+
+    // --- MODIFIED CHECK FOR NOTIFICATIONS ---
+    function checkForNotifications() {
+        const now = new Date();
+        const today = now.toDateString();
+        
+        // Reset daily notifications at midnight
+        if (lastNotificationTime && new Date(lastNotificationTime).toDateString() !== today) {
+            todayNotifications.clear();
+        }
+        
+        allOrders.forEach(order => {
+            const pickupDate = getPickupDate(order);
+            const { balance } = calculateTotals(order);
+            const status = order.pipelineStatus || 'new';
+            
+            // Check for overdue pickups
+            if (pickupDate && pickupDate < now.toISOString().split('T')[0] && status !== 'completed') {
+                const notificationExists = notifications.some(n => 
+                    n.message.includes(`Overdue pickup for order #${order.orderNumber}`)
+                );
+                if (!notificationExists) {
+                    addNotification(`Overdue pickup for order #${order.orderNumber}`, 'overdue', order.id);
+                }
+            }
+            
+            // Check for outstanding balances
+            if (balance > 0.01 && status !== 'completed') {
+                const notificationExists = notifications.some(n => 
+                    n.message.includes(`Outstanding balance for order #${order.orderNumber}`)
+                );
+                if (!notificationExists) {
+                    addNotification(`Outstanding balance for order #${order.orderNumber}`, 'balance', order.id);
+                }
+            }
+        });
+    }
+
+    // --- NEW FUNCTION FOR NEW ORDERS ---
+    function handleNewOrders() {
+        // Check for new orders (last 5 minutes)
+        const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+        const recentOrders = allOrders.filter(order => {
+            const orderDate = new Date(order.lastUpdated || order.createdAt);
+            return orderDate > fiveMinutesAgo && order.pipelineStatus === 'new';
+        });
+        
+        if (recentOrders.length > 0) {
+            if (recentOrders.length === 1) {
+                const order = recentOrders[0];
+                const description = order.type === 'stitching' 
+                    ? (order.items || []).map(i => i.item).join(', ')
+                    : (order.description || 'Alteration');
+                showVoiceNotification(`नया ऑर्डर: ${order.customerName} की ${description} के लिए।`);
+            } else {
+                // For multiple new orders
+                const orderDetails = recentOrders.map(order => {
+                    const description = order.type === 'stitching' 
+                        ? (order.items || []).map(i => i.item).join(', ')
+                        : (order.description || 'Alteration');
+                    return `${order.customerName} की ${description}`;
+                }).join(' और ');
+                showVoiceNotification(`नये ऑर्डर: ${orderDetails} के लिए।`);
+            }
+        }
+    }
 
     // --- HELPER FUNCTIONS ---
     function getPickupDate(order) {
@@ -414,36 +602,6 @@
     }
 
     // --- NOTIFICATION SYSTEM ---
-    function addNotification(message, type, orderId = null) {
-        const notification = {
-            id: Date.now(),
-            message,
-            type,
-            orderId,
-            timestamp: new Date(),
-            read: false
-        };
-        
-        notifications.unshift(notification);
-        unreadNotifications++;
-        updateNotificationBadge();
-        renderNotifications();
-        
-        // Show voice notification
-        showVoiceNotification(message);
-        
-        // Auto-hide after 5 seconds
-        setTimeout(() => {
-            const index = notifications.findIndex(n => n.id === notification.id);
-            if (index !== -1) {
-                notifications.splice(index, 1);
-                unreadNotifications = notifications.filter(n => !n.read).length;
-                updateNotificationBadge();
-                renderNotifications();
-            }
-        }, 5000);
-    }
-
     function updateNotificationBadge() {
         notificationBadge.textContent = unreadNotifications > 0 ? unreadNotifications : '';
         notificationBadge.style.display = unreadNotifications > 0 ? 'flex' : 'none';
@@ -463,6 +621,7 @@
             notificationItem.innerHTML = `
                 <div class="font-medium">${notification.message}</div>
                 <div class="notification-time">${formatTime(notification.timestamp)}</div>
+                <button class="notification-close" onclick="closeNotification(${notification.id})">×</button>
             `;
             
             notificationItem.addEventListener('click', () => {
@@ -484,6 +643,16 @@
         });
     }
 
+    function closeNotification(notificationId) {
+        const index = notifications.findIndex(n => n.id === notificationId);
+        if (index !== -1) {
+            notifications.splice(index, 1);
+            unreadNotifications = notifications.filter(n => !n.read).length;
+            updateNotificationBadge();
+            renderNotifications();
+        }
+    }
+
     function formatTime(date) {
         return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
@@ -496,36 +665,6 @@
             setTimeout(() => {
                 row.classList.remove('notification-highlight');
             }, 2000);
-        }
-    }
-
-    function showVoiceNotification(message) {
-        // Prevent spamming notifications
-        const now = Date.now();
-        if (now - lastNotificationTime < 1000) return;
-        lastNotificationTime = now;
-        
-        // Update notification text
-        voiceNotificationText.textContent = message;
-        
-        // Show notification
-        voiceNotification.classList.add('show');
-        
-        // Hide after 3 seconds
-        setTimeout(() => {
-            voiceNotification.classList.remove('show');
-        }, 3000);
-        
-        // Speak the notification in Hindi
-        speakNotification(message);
-    }
-
-    function speakNotification(message) {
-        if ('speechSynthesis' in window) {
-            const utterance = new SpeechSynthesisUtterance(message);
-            utterance.lang = 'hi-IN'; // Hindi language
-            utterance.rate = 0.9; // Slightly slower for clarity
-            speechSynthesis.speak(utterance);
         }
     }
 
@@ -602,35 +741,6 @@
         checkForNotifications();
     }
     
-    function checkForNotifications() {
-        const now = new Date();
-        allOrders.forEach(order => {
-            const pickupDate = getPickupDate(order);
-            const { balance } = calculateTotals(order);
-            const status = order.pipelineStatus || 'new';
-            
-            // Check for overdue pickups
-            if (pickupDate && pickupDate < now.toISOString().split('T')[0] && status !== 'completed') {
-                const notificationExists = notifications.some(n => 
-                    n.message.includes(`Overdue pickup for order #${order.orderNumber}`)
-                );
-                if (!notificationExists) {
-                    addNotification(`Overdue pickup for order #${order.orderNumber}`, 'overdue', order.id);
-                }
-            }
-            
-            // Check for outstanding balances
-            if (balance > 0.01 && status !== 'completed') {
-                const notificationExists = notifications.some(n => 
-                    n.message.includes(`Outstanding balance for order #${order.orderNumber}`)
-                );
-                if (!notificationExists) {
-                    addNotification(`Outstanding balance for order #${order.orderNumber}`, 'balance', order.id);
-                }
-            }
-        });
-    }
-
     function createOrderRowHTML(order) {
         const pickupDate = getPickupDate(order);
         const { totalCharges, receivedPayment, balance } = calculateTotals(order);
@@ -880,6 +990,14 @@
             }
         });
         
+        // Close voice notification when close button is clicked
+        voiceNotificationClose.addEventListener('click', () => {
+            voiceNotification.classList.remove('show');
+        });
+        
+        // Add interval to check for new orders
+        setInterval(handleNewOrders, 30000); // Check every 30 seconds
+        
         let debounceTimer;
         searchInput.addEventListener('input', () => { clearTimeout(debounceTimer); debounceTimer = setTimeout(renderTable, 250); });
         
@@ -942,7 +1060,9 @@
     window.submitEditForm = submitEditForm;
     window.closeModal = closeModal;
     window.sendWhatsAppMessage = sendWhatsAppMessage;
+    window.closeNotification = closeNotification;
 </script>
 
 
+<script></script>
 <script src="./script.js"></script></body></html>
